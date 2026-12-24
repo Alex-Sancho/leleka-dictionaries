@@ -25,22 +25,21 @@ import SQLite3
 // Every inflected form of the source is left out: a card holds a base
 // form, and a noun written in the plural is found through its base form's
 // plural.
+//
+// The same program writes an explanation language's translations into a
+// dictionary file that stands (`Translations`), its words as they are:
+//
+//   build translations <explanation language> <dictionary file> [input]
 
 let arguments = CommandLine.arguments
-let usage = "usage: build <language code> <source: \(Source.names.joined(separator: "|")), several joined by \"+\"> <output file> <source date> [input …]\n"
+let usage = """
+    usage: build <language code> <source: \(Source.names.joined(separator: "|")), several joined by "+"> <output file> <source date> [input …]
+           build translations <explanation language> <dictionary file> [input]
+
+    """
 func refuse(_ message: String) -> Never {
     FileHandle.standardError.write(Data(message.utf8))
     exit(2)
-}
-guard arguments.count >= 5 else { refuse(usage) }
-let language = arguments[1], name = arguments[2], output = arguments[3], sourceDate = arguments[4]
-let inputs = Array(arguments.dropFirst(5))
-let names = name.split(separator: "+").map(String.init)
-let sources = names.compactMap(Source.named)
-guard !sources.isEmpty, sources.count == names.count else { refuse(usage) }
-let inputCount = sources.reduce(0) { $0 + $1.inputCount }
-guard inputs.count == inputCount || (inputs.isEmpty && inputCount == 1) else {
-    refuse("✗ \(name) reads \(inputCount) input file(s), \(inputs.count) given; standard input stands for one\n")
 }
 
 /// One input's lines, a line at a time, counted: a file, or standard input.
@@ -64,6 +63,32 @@ final class Lines: Sequence, IteratorProtocol {
         if line.hasSuffix("\n") { line.removeLast() }
         return line
     }
+}
+
+if arguments.dropFirst().first == "translations" {
+    guard arguments.count == 4 || arguments.count == 5 else { refuse(usage) }
+    let explanation = arguments[2], file = arguments[3]
+    let translations = Translations.read(Lines(path: arguments.count == 5 ? arguments[4] : nil))
+    // None read means the input failed: writing it would empty the file's.
+    guard !translations.isEmpty else { refuse("✗ no translation read\n") }
+    do {
+        let written = try DictionaryFile.add(translations, in: explanation, to: file)
+        print("▸ translations into \(explanation): \(translations.count) read, \(written) written")
+    } catch {
+        refuse("✗ \(error)\n")
+    }
+    exit(0)
+}
+
+guard arguments.count >= 5 else { refuse(usage) }
+let language = arguments[1], name = arguments[2], output = arguments[3], sourceDate = arguments[4]
+let inputs = Array(arguments.dropFirst(5))
+let names = name.split(separator: "+").map(String.init)
+let sources = names.compactMap(Source.named)
+guard !sources.isEmpty, sources.count == names.count else { refuse(usage) }
+let inputCount = sources.reduce(0) { $0 + $1.inputCount }
+guard inputs.count == inputCount || (inputs.isEmpty && inputCount == 1) else {
+    refuse("✗ \(name) reads \(inputCount) input file(s), \(inputs.count) given; standard input stands for one\n")
 }
 
 var entries: [DictionaryFile.Entry] = []
