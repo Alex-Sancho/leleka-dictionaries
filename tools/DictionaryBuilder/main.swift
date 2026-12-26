@@ -26,15 +26,18 @@ import SQLite3
 // form, and a noun written in the plural is found through its base form's
 // plural.
 //
-// The same program writes an explanation language's translations into a
-// dictionary file that stands (`Translations`), its words as they are:
+// The same program writes an explanation language's translations
+// (`Translations`), and how often the words are met (`Frequencies`), into a
+// dictionary file that stands, its words as they are:
 //
 //   build translations <explanation language> <dictionary file> [input]
+//   build frequencies <dictionary file> [input]
 
 let arguments = CommandLine.arguments
 let usage = """
     usage: build <language code> <source: \(Source.names.joined(separator: "|")), several joined by "+"> <output file> <source date> [input …]
            build translations <explanation language> <dictionary file> [input]
+           build frequencies <dictionary file> [input]
 
     """
 func refuse(_ message: String) -> Never {
@@ -74,6 +77,19 @@ if arguments.dropFirst().first == "translations" {
     do {
         let written = try DictionaryFile.add(translations, in: explanation, to: file)
         print("▸ translations into \(explanation): \(translations.count) read, \(written) written")
+    } catch {
+        refuse("✗ \(error)\n")
+    }
+    exit(0)
+}
+
+if arguments.dropFirst().first == "frequencies" {
+    guard arguments.count == 3 || arguments.count == 4 else { refuse(usage) }
+    let frequencies = Frequencies.read(Lines(path: arguments.count == 4 ? arguments[3] : nil))
+    guard !frequencies.isEmpty else { refuse("✗ no frequency read\n") }
+    do {
+        let written = try DictionaryFile.add(frequencies, to: arguments[2])
+        print("▸ frequencies: \(frequencies.count) read, \(written) written")
     } catch {
         refuse("✗ \(error)\n")
     }

@@ -11,8 +11,9 @@
 # extract of the English Wiktionary (kaikki.org/dictionary/rawdata.html,
 # about 3 GB; Leleka's file used the extract of 30 October 2026) – and
 # LanguageTool's Romanian dictionary in `source/`, which adds the words
-# the English Wiktionary lacks; then the words' translations into
-# Ukrainian in `translations/` are written into the file.
+# the English Wiktionary lacks; then the words' translations into English
+# and Ukrainian in `translations/`, and how often the words are met in
+# `frequency/`, are written into the file.
 #
 # Needs macOS with Xcode or its command line tools (swiftc, SQLite,
 # compression_tool). Writes `out/<language>.sqlite` and
@@ -21,8 +22,8 @@
 # file made again holds the same words; it differs in what its `meta`
 # table records – the date ("changes") and the builder's revision, 3 in
 # Leleka's file, made before translations – and has an empty table for
-# translations. A Romanian one differs in the dates, and where a later
-# Wiktionary extract differs.
+# translations and an empty column for how often a word is met. A Romanian
+# one differs in the dates, and where a later Wiktionary extract differs.
 #
 set -euo pipefail
 
@@ -52,8 +53,11 @@ case "$LANGUAGE" in
     "$OUT/dump" "$HERE/source/romanian.dict" > "$PIPES/lt" &
     "$OUT/build" ro en+languagetool-ro "$OUT/ro.sqlite" 2026-10-30 "$PIPES/en" "$PIPES/lt"
     wait
-    echo "▸ writing the translations into Ukrainian"
-    compression_tool -decode -a lzma -i "$HERE/translations/ro-uk.tsv.lzma" | "$OUT/build" translations uk "$OUT/ro.sqlite"
+    echo "▸ writing the translations and how often the words are met"
+    for explanation in en uk; do
+      compression_tool -decode -a lzma -i "$HERE/translations/ro-$explanation.tsv.lzma" | "$OUT/build" translations "$explanation" "$OUT/ro.sqlite"
+    done
+    compression_tool -decode -a lzma -i "$HERE/frequency/ro.tsv.lzma" | "$OUT/build" frequencies "$OUT/ro.sqlite"
     ;;
   *)
     sed -n '6,7p' "$0"; exit 2
